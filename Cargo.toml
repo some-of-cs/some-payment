@@ -28,9 +28,14 @@ authors.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-description = "Provider-agnostic Rust payment orchestrator, distributed idempotency boundary, and unified webhook pipeline."
-keywords = ["payments", "fintech", "idempotency", "webhooks", "gateway"]
+description = "Provider-agnostic Rust payment orchestrator, routing engine, distributed idempotency boundary, and unified webhook pipeline."
+keywords = ["payments", "fintech", "orchestrator", "idempotency", "webhooks"]
 categories = ["finance", "api-bindings"]
+
+[features]
+default = ["country-router", "composable-pipelines"]
+country-router = []
+composable-pipelines = []
 
 [dependencies]
 async-trait = "0.1"

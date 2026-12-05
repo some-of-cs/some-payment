@@ -29,8 +29,8 @@
 | Module | Crate / Scope | Status on `main` |
 | :--- | :--- | :---: |
 | **Module 1** | `crates/some-payment-core` — HTTP-free domain primitives (`Money`, `CurrencyCode`, `ProviderId`, `ProviderReference`), `PaymentCapabilities` bitmask, `PaymentProvider` SPI, `IdempotencyStore` contract, secret-redacted `PaymentError` | **Shipped** |
-| **Module 2** | `some-payment` Orchestrator, Registry & Country/Currency Routing Policies | *Planned* |
-| **Module 3** | Distributed Idempotency Middleware, Lifecycle Hooks & Reliability Guards | *Planned* |
+| **Module 2** | `some-payment` Orchestrator, Registry & Country/Currency Routing Policies | **Shipped** |
+| **Module 3** | Distributed Idempotency Middleware, Lifecycle Hooks & Reliability Guards | **Shipped** |
 | **Module 4** | First-Party Gateway Adapters (`some-stripe`, `some-moyasar`, `some-paymob`) | *Planned* |
 | **Module 5** | Unified Webhook Dispatcher, Composable Pipelines & End-to-End Integration Suite | *Planned* |
 
