@@ -264,7 +264,7 @@ mod tests {
         assert_eq!(dup_resp.status(), StatusCode::UNAUTHORIZED);
     }
 
-    #[test]
+    #[::core::prelude::v1::test]
     fn debug_output_redacts_expected_signature() {
         let provider =
             MockWebhookProvider::new("mock", "super-secret-actix-token").expect("valid provider");
@@ -273,7 +273,7 @@ mod tests {
         assert!(!dbg.contains("super-secret-actix-token"));
     }
 
-    #[test]
+    #[::core::prelude::v1::test]
     fn constant_time_eq_rejects_mismatched_bytes_and_lengths() {
         assert!(constant_time_eq(b"abc", b"abc"));
         assert!(!constant_time_eq(b"abc", b"abd"));
