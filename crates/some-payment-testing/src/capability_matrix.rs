@@ -77,8 +77,8 @@ pub async fn run_capability_matrix(
 ) -> Result<usize, String> {
     let money = Money::new(1_000, "USD").map_err(|err| err.to_string())?;
     let reference = sample_reference(provider)?;
-    let auth_req = CreatePaymentRequest::new(money.clone(), "cap_auth")
-        .with_capture_mode(CaptureMode::Manual);
+    let auth_req =
+        CreatePaymentRequest::new(money.clone(), "cap_auth").with_capture_mode(CaptureMode::Manual);
     let partial_cap_req = CaptureRequest::new(reference.clone()).with_amount(money.clone());
     let void_req = VoidRequest::new(reference.clone());
     let refund_req = RefundRequest::new(reference.clone());
@@ -110,9 +110,13 @@ pub async fn run_capability_matrix(
         provider.void_payment(&void_req)
     })
     .await?;
-    checked += verify_unclaimed_flag(provider, server, PaymentCapabilities::REFUND, "REFUND", || {
-        provider.refund(&refund_req)
-    })
+    checked += verify_unclaimed_flag(
+        provider,
+        server,
+        PaymentCapabilities::REFUND,
+        "REFUND",
+        || provider.refund(&refund_req),
+    )
     .await?;
     checked += verify_unclaimed_flag(
         provider,
@@ -130,9 +134,13 @@ pub async fn run_capability_matrix(
         || provider.create_checkout(&checkout_req),
     )
     .await?;
-    checked += verify_unclaimed_flag(provider, server, PaymentCapabilities::SPLITS, "SPLITS", || {
-        provider.create_payment(&splits_req)
-    })
+    checked += verify_unclaimed_flag(
+        provider,
+        server,
+        PaymentCapabilities::SPLITS,
+        "SPLITS",
+        || provider.create_payment(&splits_req),
+    )
     .await?;
     Ok(checked)
 }
