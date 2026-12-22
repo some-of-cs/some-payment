@@ -36,8 +36,14 @@ async fn check_cached_replay() -> Result<(), String> {
         .await
         .map_err(|err| format!("cached_replay second call failed: {err}"))?;
 
-    if first != "re_123" || second != "re_123" || calls.load(Ordering::SeqCst) != 1 {
-        return Err("cached_replay invariant violated".to_owned());
+    if first != "re_123" {
+        return Err(format!("cached_replay first value mismatch: {first}"));
+    }
+    if second != "re_123" {
+        return Err(format!("cached_replay second value mismatch: {second}"));
+    }
+    if calls.load(Ordering::SeqCst) != 1 {
+        return Err("cached_replay executed mutation more than once".to_owned());
     }
     Ok(())
 }
@@ -63,11 +69,9 @@ async fn check_concurrent_conflict() -> Result<(), String> {
 
 async fn check_indeterminate_lock_retention() -> Result<(), String> {
     let store = Arc::new(InMemoryIdempotencyStore::new());
-    let boundary = IdempotencyBoundary::new(
-        Arc::clone(&store) as Arc<dyn IdempotencyStore>,
-        TEST_TTL_SECS,
-    )
-    .map_err(|e| e.to_string())?;
+    let boundary =
+        IdempotencyBoundary::new(Arc::clone(&store) as Arc<dyn IdempotencyStore>, TEST_TTL_SECS)
+            .map_err(|e| e.to_string())?;
     let ctx = MutationContext::new(TEST_SCOPE, "key_timeout_1", PaymentCapabilities::REFUND);
     let provider = ProviderId::try_new("mock").map_err(|e| e.to_string())?;
 

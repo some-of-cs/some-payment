@@ -1,5 +1,7 @@
 //! Fail-closed capability matrix conformance gate.
 
+use std::future::Future;
+
 use some_payment_core::{
     CaptureMode, CaptureRequest, CheckoutSessionRequest, CreatePaymentRequest, Money,
     PaymentCapabilities, PaymentError, PaymentProvider, ProviderReference, RefundRequest,
@@ -25,6 +27,25 @@ fn assert_unsupported_zero_calls<T>(
     Ok(())
 }
 
+async fn verify_unclaimed_flag<T, F, Fut>(
+    provider: &dyn PaymentProvider,
+    server: &CountingMockServer,
+    flag: PaymentCapabilities,
+    label: &str,
+    op: F,
+) -> Result<usize, String>
+where
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = Result<T, PaymentError>>,
+{
+    if provider.capabilities().intersects(flag) {
+        return Ok(0);
+    }
+    server.reset();
+    assert_unsupported_zero_calls(label, op().await, server)?;
+    Ok(1)
+}
+
 fn sample_reference(provider: &dyn PaymentProvider) -> Result<ProviderReference, String> {
     ProviderReference::builder(provider.id().clone())
         .payment_id("pay_cap_probe")
@@ -33,111 +54,14 @@ fn sample_reference(provider: &dyn PaymentProvider) -> Result<ProviderReference,
         .map_err(|err| err.to_string())
 }
 
-async fn check_unclaimed_auth_capture(
-    provider: &dyn PaymentProvider,
-    server: &CountingMockServer,
-    money: &Money,
-) -> Result<usize, String> {
-    if provider
-        .capabilities()
-        .contains(PaymentCapabilities::AUTH_CAPTURE)
-    {
-        return Ok(0);
-    }
-    server.reset();
-    let req =
-        CreatePaymentRequest::new(money.clone(), "cap_auth").with_capture_mode(CaptureMode::Manual);
-    assert_unsupported_zero_calls("AUTH_CAPTURE", provider.create_payment(&req).await, server)?;
-    Ok(1)
-}
-
-async fn check_unclaimed_partial_capture(
-    provider: &dyn PaymentProvider,
-    server: &CountingMockServer,
-    reference: &ProviderReference,
-    money: &Money,
-) -> Result<usize, String> {
-    if provider
-        .capabilities()
-        .contains(PaymentCapabilities::PARTIAL_CAPTURE)
-    {
-        return Ok(0);
-    }
-    server.reset();
-    let req = CaptureRequest::new(reference.clone()).with_amount(money.clone());
-    assert_unsupported_zero_calls("PARTIAL_CAPTURE", provider.capture(&req).await, server)?;
-    Ok(1)
-}
-
-async fn check_unclaimed_void(
-    provider: &dyn PaymentProvider,
-    server: &CountingMockServer,
-    reference: &ProviderReference,
-) -> Result<usize, String> {
-    let caps = provider.capabilities();
-    if caps.contains(PaymentCapabilities::VOID_AUTHORIZED)
-        || caps.contains(PaymentCapabilities::VOID_SETTLED_WINDOW)
-    {
-        return Ok(0);
-    }
-    server.reset();
-    let req = VoidRequest::new(reference.clone());
-    assert_unsupported_zero_calls("VOID_AUTHORIZED", provider.void_payment(&req).await, server)?;
-    Ok(1)
-}
-
-async fn check_unclaimed_refunds(
-    provider: &dyn PaymentProvider,
-    server: &CountingMockServer,
-    reference: &ProviderReference,
-    money: &Money,
-) -> Result<usize, String> {
-    let mut checked = 0_usize;
-    let caps = provider.capabilities();
-    if !caps.contains(PaymentCapabilities::REFUND) {
-        server.reset();
-        let req = RefundRequest::new(reference.clone());
-        assert_unsupported_zero_calls("REFUND", provider.refund(&req).await, server)?;
-        checked += 1;
-    }
-    if !caps.contains(PaymentCapabilities::PARTIAL_REFUND) {
-        server.reset();
-        let req = RefundRequest::new(reference.clone()).with_amount(money.clone());
-        assert_unsupported_zero_calls("PARTIAL_REFUND", provider.refund(&req).await, server)?;
-        checked += 1;
-    }
-    Ok(checked)
-}
-
-async fn check_unclaimed_checkout_and_splits(
-    provider: &dyn PaymentProvider,
-    server: &CountingMockServer,
-    money: &Money,
-) -> Result<usize, String> {
-    let mut checked = 0_usize;
-    let caps = provider.capabilities();
-    if !caps.contains(PaymentCapabilities::HOSTED_CHECKOUT) {
-        server.reset();
-        let req = CheckoutSessionRequest::new(money.clone(), "cap_chk", "https://example.com/ok");
-        assert_unsupported_zero_calls(
-            "HOSTED_CHECKOUT",
-            provider.create_checkout(&req).await,
-            server,
-        )?;
-        checked += 1;
-    }
-    if !caps.contains(PaymentCapabilities::SPLITS) {
-        server.reset();
-        let mut req = CreatePaymentRequest::new(money.clone(), "cap_splits");
-        req.splits.push(SplitInstruction {
-            recipient_id: "acct_split_1".to_owned(),
-            amount: 500,
-            fee_source: true,
-        });
-        assert_unsupported_zero_calls("SPLITS", provider.create_payment(&req).await, server)?;
-        checked += 1;
-    }
-    Ok(checked)
+fn split_payment_request(money: &Money) -> CreatePaymentRequest {
+    let mut req = CreatePaymentRequest::new(money.clone(), "cap_splits");
+    req.splits.push(SplitInstruction {
+        recipient_id: "acct_split_1".to_owned(),
+        amount: 500,
+        fee_source: true,
+    });
+    req
 }
 
 /// Verifies every unclaimed capability fails closed with
@@ -153,12 +77,63 @@ pub async fn run_capability_matrix(
 ) -> Result<usize, String> {
     let money = Money::new(1_000, "USD").map_err(|err| err.to_string())?;
     let reference = sample_reference(provider)?;
+    let auth_req = CreatePaymentRequest::new(money.clone(), "cap_auth")
+        .with_capture_mode(CaptureMode::Manual);
+    let partial_cap_req = CaptureRequest::new(reference.clone()).with_amount(money.clone());
+    let void_req = VoidRequest::new(reference.clone());
+    let refund_req = RefundRequest::new(reference.clone());
+    let partial_ref_req = RefundRequest::new(reference).with_amount(money.clone());
+    let checkout_req =
+        CheckoutSessionRequest::new(money.clone(), "cap_chk", "https://example.com/ok");
+    let splits_req = split_payment_request(&money);
+
+    let void_flags =
+        PaymentCapabilities::VOID_AUTHORIZED | PaymentCapabilities::VOID_SETTLED_WINDOW;
     let mut checked = 0_usize;
-    checked += check_unclaimed_auth_capture(provider, server, &money).await?;
-    checked += check_unclaimed_partial_capture(provider, server, &reference, &money).await?;
-    checked += check_unclaimed_void(provider, server, &reference).await?;
-    checked += check_unclaimed_refunds(provider, server, &reference, &money).await?;
-    checked += check_unclaimed_checkout_and_splits(provider, server, &money).await?;
+    checked += verify_unclaimed_flag(
+        provider,
+        server,
+        PaymentCapabilities::AUTH_CAPTURE,
+        "AUTH_CAPTURE",
+        || provider.create_payment(&auth_req),
+    )
+    .await?;
+    checked += verify_unclaimed_flag(
+        provider,
+        server,
+        PaymentCapabilities::PARTIAL_CAPTURE,
+        "PARTIAL_CAPTURE",
+        || provider.capture(&partial_cap_req),
+    )
+    .await?;
+    checked += verify_unclaimed_flag(provider, server, void_flags, "VOID_AUTHORIZED", || {
+        provider.void_payment(&void_req)
+    })
+    .await?;
+    checked += verify_unclaimed_flag(provider, server, PaymentCapabilities::REFUND, "REFUND", || {
+        provider.refund(&refund_req)
+    })
+    .await?;
+    checked += verify_unclaimed_flag(
+        provider,
+        server,
+        PaymentCapabilities::PARTIAL_REFUND,
+        "PARTIAL_REFUND",
+        || provider.refund(&partial_ref_req),
+    )
+    .await?;
+    checked += verify_unclaimed_flag(
+        provider,
+        server,
+        PaymentCapabilities::HOSTED_CHECKOUT,
+        "HOSTED_CHECKOUT",
+        || provider.create_checkout(&checkout_req),
+    )
+    .await?;
+    checked += verify_unclaimed_flag(provider, server, PaymentCapabilities::SPLITS, "SPLITS", || {
+        provider.create_payment(&splits_req)
+    })
+    .await?;
     Ok(checked)
 }
 
