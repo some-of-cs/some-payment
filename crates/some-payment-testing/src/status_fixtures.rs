@@ -56,12 +56,17 @@ pub fn standard_decline_fixtures() -> Vec<DeclineFixture> {
     ]
 }
 
-fn verify_decline_fixture(name: &str, outcome: Result<PaymentResult, PaymentError>) -> Result<(), String> {
+fn verify_decline_fixture(
+    name: &str,
+    outcome: Result<PaymentResult, PaymentError>,
+) -> Result<(), String> {
     match outcome {
         Ok(res) if res.status == PaymentStatus::Paid => {
             Err(format!("{name}: false-positive PaymentStatus::Paid"))
         }
-        Ok(_) | Err(PaymentError::CardDeclined { .. } | PaymentError::ThreeDsFailed { .. }) => Ok(()),
+        Ok(_) | Err(PaymentError::CardDeclined { .. } | PaymentError::ThreeDsFailed { .. }) => {
+            Ok(())
+        }
         Err(err) => Err(format!("{name}: unexpected error variant: {err}")),
     }
 }

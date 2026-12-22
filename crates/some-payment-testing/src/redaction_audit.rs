@@ -45,7 +45,12 @@ pub async fn audit_secret_redaction(provider: &MockPaymentProvider) -> Result<us
         "x-mock-signature".to_owned(),
         provider.sign_webhook(DEFAULT_REFERENCE_TIMESTAMP, body.as_bytes()),
     );
-    let req = RawWebhookRequest::new(HttpMethod::Post, body.into_bytes(), headers, BTreeMap::new());
+    let req = RawWebhookRequest::new(
+        HttpMethod::Post,
+        body.into_bytes(),
+        headers,
+        BTreeMap::new(),
+    );
     let event = provider
         .parse_and_verify_webhook(&req)
         .await

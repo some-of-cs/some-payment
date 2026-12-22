@@ -266,7 +266,7 @@ impl MockPaymentProvider {
     }
 
     fn store_payment(&self, result: &PaymentResult) {
-        let Some(payment_id) = result.reference.payment_id.as_deref() else {
+        let Some(payment_id) = result.reference.payment_id() else {
             return;
         };
         if let Ok(mut guard) = self.payments.lock() {
@@ -275,34 +275,35 @@ impl MockPaymentProvider {
     }
 
     fn load_payment(&self, reference: &ProviderReference) -> Result<PaymentResult, PaymentError> {
-        let payment_id = reference.payment_id.as_deref().ok_or_else(|| {
-            PaymentError::validation("provider reference missing payment_id")
-        })?;
-        let guard = self.payments.lock().map_err(|_| {
-            PaymentError::ProviderUnavailable {
+        let payment_id = reference
+            .payment_id()
+            .ok_or_else(|| PaymentError::validation("provider reference missing payment_id"))?;
+        let guard = self
+            .payments
+            .lock()
+            .map_err(|_| PaymentError::ProviderUnavailable {
                 provider: self.id.clone(),
                 http_status: Some(500),
                 indeterminate: true,
                 message: "mock state lock poisoned".to_owned(),
-            }
-        })?;
-        guard.get(payment_id).cloned().ok_or_else(|| {
-            PaymentError::ProviderUnavailable {
+            })?;
+        guard
+            .get(payment_id)
+            .cloned()
+            .ok_or_else(|| PaymentError::ProviderUnavailable {
                 provider: self.id.clone(),
                 http_status: Some(404),
                 indeterminate: false,
                 message: "payment not found".to_owned(),
-            }
-        })
+            })
     }
 
     fn verify_signature_header(&self, header: &str, body: &[u8]) -> Result<(), PaymentError> {
-        let (ts, provided_v1) = parse_sig_header(header).ok_or_else(|| {
-            PaymentError::WebhookVerificationFailed {
+        let (ts, provided_v1) =
+            parse_sig_header(header).ok_or_else(|| PaymentError::WebhookVerificationFailed {
                 provider: self.id.clone(),
                 reason: "missing timestamp or v1 signature".to_owned(),
-            }
-        })?;
+            })?;
         if self.reference_timestamp.abs_diff(ts) > self.max_skew_secs {
             return Err(PaymentError::WebhookVerificationFailed {
                 provider: self.id.clone(),
@@ -342,7 +343,11 @@ impl MockPaymentProvider {
         })
     }
 
-    fn build_reference(&self, payment_id: &str, order_id: &str) -> Result<ProviderReference, PaymentError> {
+    fn build_reference(
+        &self,
+        payment_id: &str,
+        order_id: &str,
+    ) -> Result<ProviderReference, PaymentError> {
         ProviderReference::builder(self.id.clone())
             .payment_id(payment_id)
             .order_id(order_id)
@@ -623,7 +628,8 @@ mod tests {
             "x-mock-signature".to_owned(),
             provider.sign_webhook(DEFAULT_REFERENCE_TIMESTAMP, body),
         );
-        let valid = RawWebhookRequest::new(HttpMethod::Post, body.to_vec(), headers, BTreeMap::new());
+        let valid =
+            RawWebhookRequest::new(HttpMethod::Post, body.to_vec(), headers, BTreeMap::new());
         let evt = provider.parse_and_verify_webhook(&valid).await.unwrap();
         assert_eq!(evt.status, Some(PaymentStatus::Paid));
         assert!(evt.raw_redacted.get("secret_token").is_none());
@@ -646,12 +652,8 @@ mod tests {
             "stripe-signature".to_owned(),
             format!("t={DEFAULT_REFERENCE_TIMESTAMP},v0=deadbeef"),
         );
-        let v0_only = RawWebhookRequest::new(
-            HttpMethod::Post,
-            body.to_vec(),
-            v0_headers,
-            BTreeMap::new(),
-        );
+        let v0_only =
+            RawWebhookRequest::new(HttpMethod::Post, body.to_vec(), v0_headers, BTreeMap::new());
         assert!(provider.parse_and_verify_webhook(&v0_only).await.is_err());
     }
 }

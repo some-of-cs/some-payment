@@ -2,7 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use some_payment_core::{HttpMethod, PaymentError, PaymentProvider, PaymentStatus, RawWebhookRequest};
+use some_payment_core::{
+    HttpMethod, PaymentError, PaymentProvider, PaymentStatus, RawWebhookRequest,
+};
 
 use crate::mock_transport::{DEFAULT_REFERENCE_TIMESTAMP, MockPaymentProvider};
 
@@ -22,18 +24,32 @@ fn adversarial_requests(provider: &MockPaymentProvider) -> Vec<(&'static str, Ra
     let v0_sig = format!("t={DEFAULT_REFERENCE_TIMESTAMP},v0=deadbeef");
 
     let mut forged_headers = BTreeMap::new();
-    forged_headers.insert("x-webhook-token".to_owned(), "forged_token_value".to_owned());
+    forged_headers.insert(
+        "x-webhook-token".to_owned(),
+        "forged_token_value".to_owned(),
+    );
 
     let mut v0_headers = BTreeMap::new();
     v0_headers.insert("stripe-signature".to_owned(), v0_sig);
 
     vec![
-        ("tampered_body", build_signed_req(TAMPERED_BODY, valid_sig.clone())),
-        ("reserialized_whitespace", build_signed_req(RESERIALIZED_BODY, valid_sig)),
+        (
+            "tampered_body",
+            build_signed_req(TAMPERED_BODY, valid_sig.clone()),
+        ),
+        (
+            "reserialized_whitespace",
+            build_signed_req(RESERIALIZED_BODY, valid_sig),
+        ),
         ("stale_timestamp", build_signed_req(VALID_BODY, stale_sig)),
         (
             "stripe_v0_only",
-            RawWebhookRequest::new(HttpMethod::Post, VALID_BODY.to_vec(), v0_headers, BTreeMap::new()),
+            RawWebhookRequest::new(
+                HttpMethod::Post,
+                VALID_BODY.to_vec(),
+                v0_headers,
+                BTreeMap::new(),
+            ),
         ),
         (
             "forged_token",
@@ -90,7 +106,10 @@ pub async fn run_webhook_fixtures(provider: &MockPaymentProvider) -> Result<usiz
         .await
         .map_err(|err| format!("valid_webhook failed: {err}"))?;
     if event.status != Some(PaymentStatus::Paid) {
-        return Err(format!("valid_webhook: expected Paid status, got {:?}", event.status));
+        return Err(format!(
+            "valid_webhook: expected Paid status, got {:?}",
+            event.status
+        ));
     }
     Ok(passed + 1)
 }

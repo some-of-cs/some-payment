@@ -17,7 +17,10 @@ fn assert_unsupported_zero_calls<T>(
         return Err(format!("{label}: expected PaymentError::Unsupported"));
     }
     if server.call_count() != 0 {
-        return Err(format!("{label}: expected 0 transport calls, got {}", server.call_count()));
+        return Err(format!(
+            "{label}: expected 0 transport calls, got {}",
+            server.call_count()
+        ));
     }
     Ok(())
 }
@@ -35,12 +38,15 @@ async fn check_unclaimed_auth_capture(
     server: &CountingMockServer,
     money: &Money,
 ) -> Result<usize, String> {
-    if provider.capabilities().contains(PaymentCapabilities::AUTH_CAPTURE) {
+    if provider
+        .capabilities()
+        .contains(PaymentCapabilities::AUTH_CAPTURE)
+    {
         return Ok(0);
     }
     server.reset();
-    let req = CreatePaymentRequest::new(money.clone(), "cap_auth")
-        .with_capture_mode(CaptureMode::Manual);
+    let req =
+        CreatePaymentRequest::new(money.clone(), "cap_auth").with_capture_mode(CaptureMode::Manual);
     assert_unsupported_zero_calls("AUTH_CAPTURE", provider.create_payment(&req).await, server)?;
     Ok(1)
 }
@@ -51,7 +57,10 @@ async fn check_unclaimed_partial_capture(
     reference: &ProviderReference,
     money: &Money,
 ) -> Result<usize, String> {
-    if provider.capabilities().contains(PaymentCapabilities::PARTIAL_CAPTURE) {
+    if provider
+        .capabilities()
+        .contains(PaymentCapabilities::PARTIAL_CAPTURE)
+    {
         return Ok(0);
     }
     server.reset();
@@ -110,7 +119,11 @@ async fn check_unclaimed_checkout_and_splits(
     if !caps.contains(PaymentCapabilities::HOSTED_CHECKOUT) {
         server.reset();
         let req = CheckoutSessionRequest::new(money.clone(), "cap_chk", "https://example.com/ok");
-        assert_unsupported_zero_calls("HOSTED_CHECKOUT", provider.create_checkout(&req).await, server)?;
+        assert_unsupported_zero_calls(
+            "HOSTED_CHECKOUT",
+            provider.create_checkout(&req).await,
+            server,
+        )?;
         checked += 1;
     }
     if !caps.contains(PaymentCapabilities::SPLITS) {
