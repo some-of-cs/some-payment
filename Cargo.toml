@@ -70,5 +70,9 @@ name = "actix_webhooks"
 [[example]]
 name = "axum_webhooks"
 
+[[example]]
+name = "orchestrator_end_to_end"
+required-features = ["country-router"]
+
 [patch."https://github.com/some-of-cs/some-payment"]
 some-payment-core = { path = "crates/some-payment-core" }
