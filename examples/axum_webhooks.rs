@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 use std::collections::BTreeMap;
+use std::fmt;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -27,22 +28,30 @@ type AppDispatcher =
 
 const SIGNATURE_HEADER: &str = "x-webhook-signature";
 
-/// Constant-time byte-slice equality check using bitwise XOR folding.
+/// Constant-time byte-slice equality check using length-XOR folding (no early return).
 fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
-    if left.len() != right.len() {
-        return false;
-    }
-    let mut diff: u8 = 0;
-    for (a, b) in left.iter().zip(right.iter()) {
-        diff |= a ^ b;
+    let mut diff = left.len() ^ right.len();
+    let max_len = left.len().max(right.len());
+    for idx in 0..max_len {
+        let a = left.get(idx).copied().unwrap_or(0);
+        let b = right.get(idx).copied().unwrap_or(0);
+        diff |= usize::from(a ^ b);
     }
     diff == 0
 }
 
-#[derive(Debug)]
 struct MockWebhookProvider {
     id: ProviderId,
     expected_signature: String,
+}
+
+impl fmt::Debug for MockWebhookProvider {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("MockWebhookProvider")
+            .field("id", &self.id)
+            .field("expected_signature", &"[REDACTED]")
+            .finish()
+    }
 }
 
 impl MockWebhookProvider {

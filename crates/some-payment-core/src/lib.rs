@@ -6,6 +6,31 @@
 //! `some-tap`, etc.) can implement [`PaymentProvider`] without depending on the
 //! `some-payment` orchestrator crate.
 
+//!
+//! ## Quick Start
+//!
+//! ```rust
+//! use some_payment_core::{
+//!     CreatePaymentRequest, Money, PaymentCapabilities, ProviderId, ProviderReference,
+//! };
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! let provider = ProviderId::try_new("stripe")?;
+//! let amount = Money::new(2500, "USD")?;
+//!
+//! let request = CreatePaymentRequest::new(amount, "ORD-42");
+//! request.validate()?;
+//!
+//! let _reference = ProviderReference::builder(provider)
+//!     .payment_id("pi_example_123")
+//!     .build()?;
+//!
+//! let caps = PaymentCapabilities::REFUND | PaymentCapabilities::PARTIAL_REFUND;
+//! assert!(caps.contains(PaymentCapabilities::REFUND));
+//! # Ok(())
+//! # }
+//! ```
+
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 

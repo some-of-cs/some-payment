@@ -6,6 +6,35 @@
 //! invariants, decline status normalization, webhook signature verification,
 //! idempotency behavior, and secret redaction.
 
+//!
+//! ## Quick Start
+//!
+//! ```rust
+//! use std::sync::Arc;
+//! use some_payment_core::{PaymentCapabilities, ProviderId};
+//! use some_payment_testing::{
+//!     CountingMockServer, MockPaymentProvider, ProviderConformanceSuite,
+//! };
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! let server = Arc::new(CountingMockServer::new());
+//! let provider = MockPaymentProvider::new(
+//!     ProviderId::try_new("mock")?,
+//!     PaymentCapabilities::DIRECT_PAYMENT,
+//! )
+//! .with_server(Arc::clone(&server));
+//!
+//! let rt = tokio::runtime::Builder::new_current_thread()
+//!     .enable_all()
+//!     .build()?;
+//! let report = rt.block_on(async {
+//!     ProviderConformanceSuite::run(&provider, &server).await
+//! });
+//! assert!(report.all_passed());
+//! # Ok(())
+//! # }
+//! ```
+
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
