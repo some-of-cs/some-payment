@@ -36,14 +36,40 @@ categories = ["finance", "api-bindings"]
 default = ["country-router", "composable-pipelines"]
 country-router = []
 composable-pipelines = []
+stripe = ["dep:some-stripe", "some-stripe?/some-payment-adapter"]
+moyasar = ["dep:some-moyasar", "some-moyasar?/some-payment-adapter"]
+paymob = ["dep:some-paymob", "some-paymob?/some-payment-adapter"]
+all-providers = ["stripe", "moyasar", "paymob"]
 
 [dependencies]
 async-trait = "0.1"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 some-payment-core = { path = "crates/some-payment-core" }
+some-stripe = { git = "https://github.com/some-of-cs/some-stripe", rev = "c40a48464c3c62d2e3f7018ad04e23d0bb7b49e6", optional = true }
+some-moyasar = { git = "https://github.com/some-of-cs/some-moyasar", rev = "1127adfab46f4be9426d731a7e1ce274dfb90685", optional = true }
+some-paymob = { git = "https://github.com/some-of-cs/some-paymob", rev = "e173299613d843730db01c1a6fb3cef62b82314d", optional = true }
 tracing = "0.1"
 zeroize = { version = "1.8", features = ["derive"] }
 
 [dev-dependencies]
+actix-web = "4"
+axum = "0.8"
 tokio = { version = "1.44", features = ["macros", "rt", "rt-multi-thread", "time"] }
+tower = { version = "0.5", features = ["util"] }
+
+[[example]]
+name = "custom_provider"
+path = "examples/custom_provider.rs"
+required-features = ["country-router"]
+
+[[example]]
+name = "actix_webhooks"
+path = "examples/actix_webhooks.rs"
+
+[[example]]
+name = "axum_webhooks"
+path = "examples/axum_webhooks.rs"
+
+[patch."https://github.com/some-of-cs/some-payment"]
+some-payment-core = { path = "crates/some-payment-core" }
