@@ -69,9 +69,11 @@ async fn check_concurrent_conflict() -> Result<(), String> {
 
 async fn check_indeterminate_lock_retention() -> Result<(), String> {
     let store = Arc::new(InMemoryIdempotencyStore::new());
-    let boundary =
-        IdempotencyBoundary::new(Arc::clone(&store) as Arc<dyn IdempotencyStore>, TEST_TTL_SECS)
-            .map_err(|e| e.to_string())?;
+    let boundary = IdempotencyBoundary::new(
+        Arc::clone(&store) as Arc<dyn IdempotencyStore>,
+        TEST_TTL_SECS,
+    )
+    .map_err(|e| e.to_string())?;
     let ctx = MutationContext::new(TEST_SCOPE, "key_timeout_1", PaymentCapabilities::REFUND);
     let provider = ProviderId::try_new("mock").map_err(|e| e.to_string())?;
 
