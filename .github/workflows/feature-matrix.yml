@@ -1,0 +1,91 @@
+name: Feature Matrix
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-D warnings"
+
+jobs:
+  format:
+    name: rustfmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --all --check
+
+  matrix:
+    name: check-test (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: no-default-features
+            flags: --no-default-features
+            test_cmd: cargo test --no-default-features --lib
+            run_examples: false
+            run_docs: false
+          - name: default
+            flags: ""
+            test_cmd: cargo test --workspace --all-targets
+            run_examples: true
+            run_docs: false
+          - name: stripe
+            flags: --no-default-features --features stripe
+            test_cmd: cargo test --no-default-features --features stripe --lib providers::stripe
+            run_examples: false
+            run_docs: false
+          - name: moyasar
+            flags: --no-default-features --features moyasar
+            test_cmd: cargo test --no-default-features --features moyasar --lib providers::moyasar
+            run_examples: false
+            run_docs: false
+          - name: paymob
+            flags: --no-default-features --features paymob
+            test_cmd: cargo test --no-default-features --features paymob --lib providers::paymob
+            run_examples: false
+            run_docs: false
+          - name: all-providers
+            flags: --features all-providers
+            test_cmd: cargo test --features all-providers --lib providers
+            run_examples: true
+            run_docs: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ matrix.name }}
+      - name: Check
+        run: cargo check ${{ matrix.flags }} --all-targets
+      - name: Clippy
+        run: cargo clippy ${{ matrix.flags }} --all-targets -- -D warnings
+      - name: Unit tests
+        run: ${{ matrix.test_cmd }}
+      - name: Example tests
+        if: matrix.run_examples
+        run: cargo test --examples ${{ matrix.flags }}
+      - name: Doc tests
+        run: cargo test --doc ${{ matrix.flags }}
+      - name: Rustdoc
+        if: matrix.run_docs
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --no-deps --all-features
