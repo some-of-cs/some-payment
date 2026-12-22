@@ -117,9 +117,11 @@ async fn check_refund_checkout_and_splits(
         })
         .await?;
     let c2 = probe
-        .verify_unclaimed(PaymentCapabilities::PARTIAL_REFUND, "PARTIAL_REFUND", || {
-            probe.provider.refund(&partial_ref_req)
-        })
+        .verify_unclaimed(
+            PaymentCapabilities::PARTIAL_REFUND,
+            "PARTIAL_REFUND",
+            || probe.provider.refund(&partial_ref_req),
+        )
         .await?;
     let c3 = probe
         .verify_unclaimed(
