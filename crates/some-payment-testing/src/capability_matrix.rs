@@ -10,40 +10,46 @@ use some_payment_core::{
 
 use crate::mock_transport::CountingMockServer;
 
-fn assert_unsupported_zero_calls<T>(
-    label: &str,
-    result: Result<T, PaymentError>,
-    server: &CountingMockServer,
-) -> Result<(), String> {
-    if !matches!(result, Err(PaymentError::Unsupported { .. })) {
-        return Err(format!("{label}: expected PaymentError::Unsupported"));
-    }
-    if server.call_count() != 0 {
-        return Err(format!(
-            "{label}: expected 0 transport calls, got {}",
-            server.call_count()
-        ));
-    }
-    Ok(())
+struct CapProbe<'a> {
+    provider: &'a dyn PaymentProvider,
+    server: &'a CountingMockServer,
 }
 
-async fn verify_unclaimed_flag<T, F, Fut>(
-    provider: &dyn PaymentProvider,
-    server: &CountingMockServer,
-    flag: PaymentCapabilities,
-    label: &str,
-    op: F,
-) -> Result<usize, String>
-where
-    F: FnOnce() -> Fut,
-    Fut: Future<Output = Result<T, PaymentError>>,
-{
-    if provider.capabilities().intersects(flag) {
-        return Ok(0);
+impl CapProbe<'_> {
+    fn assert_unsupported_zero_calls<T>(
+        &self,
+        label: &str,
+        result: Result<T, PaymentError>,
+    ) -> Result<(), String> {
+        if !matches!(result, Err(PaymentError::Unsupported { .. })) {
+            return Err(format!("{label}: expected PaymentError::Unsupported"));
+        }
+        if self.server.call_count() != 0 {
+            return Err(format!(
+                "{label}: expected 0 transport calls, got {}",
+                self.server.call_count()
+            ));
+        }
+        Ok(())
     }
-    server.reset();
-    assert_unsupported_zero_calls(label, op().await, server)?;
-    Ok(1)
+
+    async fn verify_unclaimed<T, F, Fut>(
+        &self,
+        flag: PaymentCapabilities,
+        label: &str,
+        op: F,
+    ) -> Result<usize, String>
+    where
+        F: FnOnce() -> Fut,
+        Fut: Future<Output = Result<T, PaymentError>>,
+    {
+        if self.provider.capabilities().intersects(flag) {
+            return Ok(0);
+        }
+        self.server.reset();
+        self.assert_unsupported_zero_calls(label, op().await)?;
+        Ok(1)
+    }
 }
 
 fn sample_reference(provider: &dyn PaymentProvider) -> Result<ProviderReference, String> {
@@ -65,8 +71,7 @@ fn split_payment_request(money: &Money) -> CreatePaymentRequest {
 }
 
 async fn check_capture_and_void_caps(
-    provider: &dyn PaymentProvider,
-    server: &CountingMockServer,
+    probe: &CapProbe<'_>,
     reference: &ProviderReference,
     money: &Money,
 ) -> Result<usize, String> {
@@ -76,32 +81,28 @@ async fn check_capture_and_void_caps(
     let void_req = VoidRequest::new(reference.clone());
     let void_flags =
         PaymentCapabilities::VOID_AUTHORIZED | PaymentCapabilities::VOID_SETTLED_WINDOW;
-    let c1 = verify_unclaimed_flag(
-        provider,
-        server,
-        PaymentCapabilities::AUTH_CAPTURE,
-        "AUTH_CAPTURE",
-        || provider.create_payment(&auth_req),
-    )
-    .await?;
-    let c2 = verify_unclaimed_flag(
-        provider,
-        server,
-        PaymentCapabilities::PARTIAL_CAPTURE,
-        "PARTIAL_CAPTURE",
-        || provider.capture(&partial_cap_req),
-    )
-    .await?;
-    let c3 = verify_unclaimed_flag(provider, server, void_flags, "VOID_AUTHORIZED", || {
-        provider.void_payment(&void_req)
-    })
-    .await?;
+    let c1 = probe
+        .verify_unclaimed(PaymentCapabilities::AUTH_CAPTURE, "AUTH_CAPTURE", || {
+            probe.provider.create_payment(&auth_req)
+        })
+        .await?;
+    let c2 = probe
+        .verify_unclaimed(
+            PaymentCapabilities::PARTIAL_CAPTURE,
+            "PARTIAL_CAPTURE",
+            || probe.provider.capture(&partial_cap_req),
+        )
+        .await?;
+    let c3 = probe
+        .verify_unclaimed(void_flags, "VOID_AUTHORIZED", || {
+            probe.provider.void_payment(&void_req)
+        })
+        .await?;
     Ok(c1 + c2 + c3)
 }
 
 async fn check_refund_checkout_and_splits(
-    provider: &dyn PaymentProvider,
-    server: &CountingMockServer,
+    probe: &CapProbe<'_>,
     reference: &ProviderReference,
     money: &Money,
 ) -> Result<usize, String> {
@@ -110,38 +111,28 @@ async fn check_refund_checkout_and_splits(
     let checkout_req =
         CheckoutSessionRequest::new(money.clone(), "cap_chk", "https://example.com/ok");
     let splits_req = split_payment_request(money);
-    let c1 = verify_unclaimed_flag(
-        provider,
-        server,
-        PaymentCapabilities::REFUND,
-        "REFUND",
-        || provider.refund(&refund_req),
-    )
-    .await?;
-    let c2 = verify_unclaimed_flag(
-        provider,
-        server,
-        PaymentCapabilities::PARTIAL_REFUND,
-        "PARTIAL_REFUND",
-        || provider.refund(&partial_ref_req),
-    )
-    .await?;
-    let c3 = verify_unclaimed_flag(
-        provider,
-        server,
-        PaymentCapabilities::HOSTED_CHECKOUT,
-        "HOSTED_CHECKOUT",
-        || provider.create_checkout(&checkout_req),
-    )
-    .await?;
-    let c4 = verify_unclaimed_flag(
-        provider,
-        server,
-        PaymentCapabilities::SPLITS,
-        "SPLITS",
-        || provider.create_payment(&splits_req),
-    )
-    .await?;
+    let c1 = probe
+        .verify_unclaimed(PaymentCapabilities::REFUND, "REFUND", || {
+            probe.provider.refund(&refund_req)
+        })
+        .await?;
+    let c2 = probe
+        .verify_unclaimed(PaymentCapabilities::PARTIAL_REFUND, "PARTIAL_REFUND", || {
+            probe.provider.refund(&partial_ref_req)
+        })
+        .await?;
+    let c3 = probe
+        .verify_unclaimed(
+            PaymentCapabilities::HOSTED_CHECKOUT,
+            "HOSTED_CHECKOUT",
+            || probe.provider.create_checkout(&checkout_req),
+        )
+        .await?;
+    let c4 = probe
+        .verify_unclaimed(PaymentCapabilities::SPLITS, "SPLITS", || {
+            probe.provider.create_payment(&splits_req)
+        })
+        .await?;
     Ok(c1 + c2 + c3 + c4)
 }
 
@@ -158,8 +149,9 @@ pub async fn run_capability_matrix(
 ) -> Result<usize, String> {
     let money = Money::new(1_000, "USD").map_err(|err| err.to_string())?;
     let reference = sample_reference(provider)?;
-    let a = check_capture_and_void_caps(provider, server, &reference, &money).await?;
-    let b = check_refund_checkout_and_splits(provider, server, &reference, &money).await?;
+    let probe = CapProbe { provider, server };
+    let a = check_capture_and_void_caps(&probe, &reference, &money).await?;
+    let b = check_refund_checkout_and_splits(&probe, &reference, &money).await?;
     Ok(a + b)
 }
 
