@@ -114,11 +114,12 @@ impl PaymentProvider for RegionalMockProvider {
     async fn refund(&self, req: &RefundRequest) -> Result<RefundResult, PaymentError> {
         self.refund_calls.fetch_add(1, Ordering::SeqCst);
         let fallback_money = Money::new(15_000, "SAR")?;
+        let payment_id = req.reference.payment_id().unwrap_or("unknown");
         Ok(RefundResult {
-            refund_id: format!("ref_{}", req.reference.payment_id()),
+            refund_id: format!("ref_{payment_id}"),
             payment_reference: req.reference.clone(),
             status: RefundStatus::Succeeded,
-            money: req.money.clone().unwrap_or(fallback_money),
+            money: req.amount.clone().unwrap_or(fallback_money),
             reason_detail: None,
         })
     }
