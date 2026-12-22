@@ -7,6 +7,7 @@ authors.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
+readme = "README.md"
 description = "HTTP-free domain primitives, capabilities, PaymentProvider SPI, and IdempotencyStore contracts for some-payment."
 keywords = ["payments", "fintech", "stripe", "moyasar", "paymob"]
 categories = ["finance", "api-bindings"]

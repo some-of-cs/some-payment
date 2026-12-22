@@ -7,6 +7,7 @@ authors.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
+readme = "README.md"
 description = "Offline conformance testing harness, mock transport, and fixture suites for some-payment providers."
 keywords = ["payments", "testing", "conformance", "fintech", "mock"]
 categories = ["development-tools::testing", "finance"]

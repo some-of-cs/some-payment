@@ -208,13 +208,11 @@ fn build_router(dispatcher: Arc<AppDispatcher>) -> Router {
 }
 
 #[tokio::main(flavor = "multi_thread")]
-async fn main() {
-    let signing_secret = std::env::var("WEBHOOK_SIGNING_SECRET")
-        .expect("WEBHOOK_SIGNING_SECRET env var must be set");
-    let dispatcher = Arc::new(
-        build_dispatcher(&signing_secret).expect("mock webhook dispatcher initializes cleanly"),
-    );
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let signing_secret = std::env::var("WEBHOOK_SIGNING_SECRET")?;
+    let dispatcher = Arc::new(build_dispatcher(&signing_secret)?);
     let _router = build_router(dispatcher);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -269,5 +267,23 @@ mod tests {
             .expect("duplicate header request builds");
         let dup_resp = router.oneshot(dup_req).await.expect("router responds");
         assert_eq!(dup_resp.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[test]
+    fn debug_output_redacts_expected_signature() {
+        let provider =
+            MockWebhookProvider::new("mock", "super-secret-axum-token").expect("valid provider");
+        let dbg = format!("{provider:?}");
+        assert!(dbg.contains("[REDACTED]"));
+        assert!(!dbg.contains("super-secret-axum-token"));
+    }
+
+    #[test]
+    fn constant_time_eq_rejects_mismatched_bytes_and_lengths() {
+        assert!(constant_time_eq(b"abc", b"abc"));
+        assert!(!constant_time_eq(b"abc", b"abd"));
+        assert!(!constant_time_eq(b"abc", b"abcd"));
+        assert!(!constant_time_eq(b"", b"a"));
+        assert!(constant_time_eq(b"", b""));
     }
 }

@@ -186,11 +186,13 @@ async fn ingest_webhook(
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
-    let signing_secret = std::env::var("WEBHOOK_SIGNING_SECRET")
-        .expect("WEBHOOK_SIGNING_SECRET env var must be set");
-    let dispatcher = Arc::new(
-        build_dispatcher(&signing_secret).expect("mock webhook dispatcher initializes cleanly"),
-    );
+    let signing_secret = std::env::var("WEBHOOK_SIGNING_SECRET").map_err(|err| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("WEBHOOK_SIGNING_SECRET env var must be set: {err}"),
+        )
+    })?;
+    let dispatcher = Arc::new(build_dispatcher(&signing_secret).map_err(std::io::Error::other)?);
     HttpServer::new(move || {
         App::new()
             .app_data(web::Data::new(Arc::clone(&dispatcher)))
@@ -260,5 +262,23 @@ mod tests {
             .to_request();
         let dup_resp = test::call_service(&app, dup_req).await;
         assert_eq!(dup_resp.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[::core::prelude::v1::test]
+    fn debug_output_redacts_expected_signature() {
+        let provider =
+            MockWebhookProvider::new("mock", "super-secret-actix-token").expect("valid provider");
+        let dbg = format!("{provider:?}");
+        assert!(dbg.contains("[REDACTED]"));
+        assert!(!dbg.contains("super-secret-actix-token"));
+    }
+
+    #[::core::prelude::v1::test]
+    fn constant_time_eq_rejects_mismatched_bytes_and_lengths() {
+        assert!(constant_time_eq(b"abc", b"abc"));
+        assert!(!constant_time_eq(b"abc", b"abd"));
+        assert!(!constant_time_eq(b"abc", b"abcd"));
+        assert!(!constant_time_eq(b"", b"a"));
+        assert!(constant_time_eq(b"", b""));
     }
 }
