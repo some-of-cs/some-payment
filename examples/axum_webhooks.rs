@@ -200,8 +200,8 @@ fn build_router(dispatcher: Arc<AppDispatcher>) -> Router {
 
 #[tokio::main(flavor = "multi_thread")]
 async fn main() {
-    let signing_secret =
-        std::env::var("WEBHOOK_SIGNING_SECRET").expect("WEBHOOK_SIGNING_SECRET env var must be set");
+    let signing_secret = std::env::var("WEBHOOK_SIGNING_SECRET")
+        .expect("WEBHOOK_SIGNING_SECRET env var must be set");
     let dispatcher = Arc::new(
         build_dispatcher(&signing_secret).expect("mock webhook dispatcher initializes cleanly"),
     );
@@ -243,10 +243,7 @@ mod tests {
             .header(SIGNATURE_HEADER, "sig_tampered")
             .body(Body::from(r#"{"id":"evt_axum_2"}"#))
             .expect("tampered request builds");
-        let tampered_resp = router
-            .oneshot(tampered_req)
-            .await
-            .expect("router responds");
+        let tampered_resp = router.oneshot(tampered_req).await.expect("router responds");
         assert_eq!(tampered_resp.status(), StatusCode::UNAUTHORIZED);
     }
 

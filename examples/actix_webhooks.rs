@@ -177,8 +177,8 @@ async fn ingest_webhook(
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
-    let signing_secret =
-        std::env::var("WEBHOOK_SIGNING_SECRET").expect("WEBHOOK_SIGNING_SECRET env var must be set");
+    let signing_secret = std::env::var("WEBHOOK_SIGNING_SECRET")
+        .expect("WEBHOOK_SIGNING_SECRET env var must be set");
     let dispatcher = Arc::new(
         build_dispatcher(&signing_secret).expect("mock webhook dispatcher initializes cleanly"),
     );

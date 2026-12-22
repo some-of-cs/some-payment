@@ -6,8 +6,8 @@
 
 #![forbid(unsafe_code)]
 
-use some_payment_core::PaymentError;
 pub use some_moyasar::adapter::moyasar_provider::{MoyasarProvider, MoyasarProviderConfig};
+use some_payment_core::PaymentError;
 
 /// Validates `config` and constructs a [`MoyasarProvider`].
 ///
