@@ -65,21 +65,12 @@
 
 pub use some_payment_core;
 
-/// Fluent builders for orchestrator and request construction.
 pub mod builder;
-/// Composable lifecycle hooks (`before`, `after`, and `on_error`).
 pub mod hooks;
-/// Distributed mutation idempotency store traits, boundaries, and in-memory test store.
 pub mod idempotency;
-/// Core [`PaymentOrchestrator`](orchestrator::PaymentOrchestrator) pipeline execution engine.
 pub mod orchestrator;
-/// Ergonomic re-exports for common orchestration and contract types.
 pub mod prelude;
-/// Optional built-in provider adapters (gated by `stripe`, `moyasar`, and `paymob` features).
 pub mod providers;
-/// Thread-safe provider registry keyed by open [`ProviderId`](some_payment_core::ProviderId).
 pub mod registry;
-/// Deterministic routing policies and optional country/currency router.
 pub mod routing;
-/// Raw-body webhook verification dispatch and deduplication utilities.
 pub mod webhooks;
