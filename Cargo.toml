@@ -3,10 +3,12 @@ resolver = "3"
 members = [
     ".",
     "crates/some-payment-core",
+    "crates/some-payment-testing",
 ]
 default-members = [
     ".",
     "crates/some-payment-core",
+    "crates/some-payment-testing",
 ]
 exclude = [".worktrees"]
 
@@ -60,16 +62,13 @@ tower = { version = "0.5", features = ["util"] }
 
 [[example]]
 name = "custom_provider"
-path = "examples/custom_provider.rs"
 required-features = ["country-router"]
 
 [[example]]
 name = "actix_webhooks"
-path = "examples/actix_webhooks.rs"
 
 [[example]]
 name = "axum_webhooks"
-path = "examples/axum_webhooks.rs"
 
 [patch."https://github.com/some-of-cs/some-payment"]
 some-payment-core = { path = "crates/some-payment-core" }
