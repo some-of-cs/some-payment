@@ -248,4 +248,22 @@ mod tests {
             .await
             .expect("end-to-end offline demo should succeed");
     }
+
+    #[test]
+    fn debug_output_redacts_webhook_secret() {
+        let provider =
+            RegionalMockProvider::new("moyasar", "super-secret-e2e-token").expect("valid provider");
+        let dbg = format!("{provider:?}");
+        assert!(dbg.contains("[REDACTED]"));
+        assert!(!dbg.contains("super-secret-e2e-token"));
+    }
+
+    #[test]
+    fn constant_time_eq_rejects_mismatched_bytes_and_lengths() {
+        assert!(constant_time_eq(b"abc", b"abc"));
+        assert!(!constant_time_eq(b"abc", b"abd"));
+        assert!(!constant_time_eq(b"abc", b"abcd"));
+        assert!(!constant_time_eq(b"", b"a"));
+        assert!(constant_time_eq(b"", b""));
+    }
 }

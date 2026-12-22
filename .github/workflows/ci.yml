@@ -34,3 +34,5 @@ jobs:
         run: cargo test --doc --workspace
       - name: Check rustdoc
         run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
+      - name: Check rustdoc (no-default-features)
+        run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --no-default-features
