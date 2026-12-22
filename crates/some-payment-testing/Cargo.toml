@@ -1,0 +1,20 @@
+[package]
+name = "some-payment-testing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Offline conformance testing harness, mock transport, and fixture suites for some-payment providers."
+keywords = ["payments", "testing", "conformance", "fintech", "mock"]
+categories = ["development-tools::testing", "finance"]
+
+[dependencies]
+async-trait = "0.1"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+some-payment = { path = "../.." }
+some-payment-core = { path = "../some-payment-core" }
+tokio = { version = "1.44", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
